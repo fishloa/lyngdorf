@@ -1,5 +1,34 @@
 # Changelog
 
+## 3.0.0
+
+**Breaking.** The structural-capability objects move to the natural names, and
+the flat 2.x properties are gone. Code already on the 2.3 suffixed names keeps
+working unchanged. See [MIGRATION.md](MIGRATION.md).
+
+### Changed
+
+- Receiver `source`, `sound_mode`, `room_perfect_position` and `voicing` now
+  return a `Selector`; `audio_information`, `video_information`, `audio_input`,
+  `video_input` and `streaming_source` now return a `Reading`. All but `source`
+  are `None` on a model whose protocol does not define them.
+- ZoneB `source` now returns a `Selector`; `audio_input` and
+  `streaming_source` now return a `Reading | None`.
+
+### Deprecated (removed in 3.1)
+
+- The suffixed 2.3 names (`source_selector`, `audio_input_reading`, ...), now
+  aliases that return the same object as the natural name.
+
+### Removed
+
+- Receiver `power_on`, `set_power`, `muted`, `set_muted`, `sources`,
+  `set_source`, `sound_modes`, `set_sound_mode`, `room_perfect_positions`,
+  `set_room_perfect_position`, `voicings`, `set_voicing`, `audio_inputs`,
+  `video_inputs`, `stream_types` and `max_volume`.
+- ZoneB `power_on`, `set_power`, `muted`, `set_muted`, `sources` and
+  `set_source`.
+
 ## 2.3.0
 
 A bridge release: the structural-capability objects arrive under temporary

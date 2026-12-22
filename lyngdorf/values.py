@@ -20,7 +20,7 @@ from .rio import RioClient
 
 def warn_deprecated(old: str, replacement: str, *, stacklevel: int = 3) -> None:
     warnings.warn(
-        f"{old} is deprecated and will be removed in lyngdorf 3.0; use {replacement}",
+        f"{old} is deprecated and will be removed in lyngdorf 3.1; use {replacement}",
         DeprecationWarning,
         stacklevel=stacklevel,
     )

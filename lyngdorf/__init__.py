@@ -1,7 +1,7 @@
 """Lyngdorf Audio Control Library — control Lyngdorf A/V processors and
 integrated amplifiers over IP.
 
-Usage against the 2.0 surface:
+Usage:
     from lyngdorf import create_receiver, LyngdorfModel
     receiver = await create_receiver("192.168.1.50", LyngdorfModel.MP_60)
     await receiver.connect()

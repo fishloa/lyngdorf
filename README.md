@@ -6,19 +6,19 @@ Python library to control Lyngdorf A/V processors and integrated amplifiers over
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
-## Selections, readings and switches (2.3)
+## Selections, readings and switches
 
 ```python
 await receiver.power.set(True)
 print(receiver.mute.value)
-if (sel := receiver.voicing_selector) is not None:
+if (sel := receiver.voicing) is not None:
     print(sel.options, sel.value)
     await sel.select("Neutral")
 ```
 
-A feature the model's protocol lacks has no object (`None`). The flat
-selection, reading and power/mute properties (`power_on`, `muted`, `source`,
-`sources`, `sound_mode`, ...) are deprecated; see [MIGRATION.md](MIGRATION.md).
+A feature the model's protocol lacks has no object (`None`). Coming from 2.x,
+see [MIGRATION.md](MIGRATION.md): `source`, `sound_mode` and the other
+selection and reading names now return an object, not a string.
 
 ## Supported Models
 
@@ -118,11 +118,11 @@ async def main():
     await receiver.mute.set(False)
 
     # Change source
-    await receiver.source_selector.select("HDMI 1")
+    await receiver.source.select("HDMI 1")
 
     # RoomPerfect control
-    if receiver.room_perfect_position_selector is not None:
-        await receiver.room_perfect_position_selector.select("Focus 1")
+    if receiver.room_perfect_position is not None:
+        await receiver.room_perfect_position.select("Focus 1")
 
     # Disconnect when done
     await receiver.disconnect()
@@ -172,50 +172,44 @@ from lyngdorf import VolumeControl
 
 if isinstance(receiver.volume, VolumeControl):
     print(receiver.volume.maximum_volume)   # None until the device reports
-
-# receiver.max_volume still works but is deprecated, and removed in 3.0.
 ```
 
 ### Source Selection
 ```python
 # List available sources
-print(receiver.source_selector.options)
+print(receiver.source.options)
 
 # Select source by name
-await receiver.source_selector.select("HDMI 1")
+await receiver.source.select("HDMI 1")
 ```
 
 ### Audio/Video Inputs & Stream Types
 ```python
 # Enumerate the possible values before building a closed-option UI
-print(receiver.audio_inputs)
-print(receiver.video_inputs)
-print(receiver.stream_types)
-
-# Current values
-print(receiver.audio_input, receiver.video_input, receiver.streaming_source)
+for reading in (receiver.audio_input, receiver.video_input, receiver.streaming_source):
+    if reading is not None:
+        print(reading.options, reading.value)
 ```
 
-Empty for a model with no such table at all (e.g. a TDAI has no video inputs).
-An unrecognised wire value deliberately escapes the table rather than being
-added to it - see `audio_inputs`'s docstring - so a current value is
-not guaranteed to appear in its corresponding `available_*` list.
+`None` for a model whose protocol has no such message (e.g. a TDAI has no
+video input). An unrecognised wire value deliberately escapes the table rather
+than being added to it, so `value` is not guaranteed to appear in `options`.
 
 ### RoomPerfect™ & Voicing
 ```python
 # List available positions
-print(receiver.room_perfect_position_selector.options)
+print(receiver.room_perfect_position.options)
 
 # Select position
-await receiver.room_perfect_position_selector.select("Focus 1")
-await receiver.room_perfect_position_selector.select("Global")
-await receiver.room_perfect_position_selector.select("Bypass")
+await receiver.room_perfect_position.select("Focus 1")
+await receiver.room_perfect_position.select("Global")
+await receiver.room_perfect_position.select("Bypass")
 
 # List available voicings
-print(receiver.voicing_selector.options)
+print(receiver.voicing.options)
 
 # Select voicing
-await receiver.voicing_selector.select("Neutral")
+await receiver.voicing.select("Neutral")
 ```
 
 ### Trim Controls (MP Series)
@@ -274,25 +268,6 @@ except LyngdorfInvalidValueError as exc:
     print(exc)
 ```
 
-### Method-Based Setters
-
-Every property setter above (`volume`, `zone_b.volume.value`, `lipsync`, the six
-trims, `room_perfect_position`, `voicing`) also has a `set_*` method
-equivalent - `set_volume(db)`, `set_zone_b.volume.value(db)`, `set_lipsync(ms)`,
-`set_trim_bass(db)`/`set_trim_treble(db)`/`set_trim_centre(db)`/
-`set_trim_height(db)`/`set_trim_lfe(db)`/`set_trim_surround(db)`,
-`set_room_perfect_position(name)`, `set_voicing(name)`. Each delegates straight
-to its property, so it behaves identically - it exists for consumers (Home
-Assistant's `number`/`select` platforms in particular) that build entities from
-tables of small callables, where a lambda cannot contain an assignment and
-`lambda r, v: setattr(r, "trim_bass", v)` hides a typo from the type checker.
-
-```python
-receiver.volume.set(-25.0)
-receiver.trims[Trim.BASS].set(1.5)
-await receiver.room_perfect_position_selector.select("Focus 1")
-```
-
 ### Zone B Control (MP Series)
 ```python
 # Zone B power
@@ -305,7 +280,7 @@ await receiver.zone_b.volume.up()
 await receiver.zone_b.volume.down()
 
 # Zone B source
-await receiver.zone_b.source_selector.select("Apple TV")
+await receiver.zone_b.source.select("Apple TV")
 ```
 
 ### Remote Control (MP and P Series)

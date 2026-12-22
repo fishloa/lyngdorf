@@ -33,13 +33,12 @@ from .values import Reading, Selector, Switch, build_reading, warn_deprecated
 class ZoneB:
     """Zone B (Zone 2) of an MP- or P-series processor.
 
-    `power`, `mute` and `source_selector` always exist; `audio_input_reading`
-    and `streaming_source_reading` are None where the model's protocol does
-    not define them. Zone B has exactly what the hardware has: no
+    `power`, `mute` and `source` always exist; `audio_input` and
+    `streaming_source` are None where the model's protocol does not define
+    them. Zone B has exactly what the hardware has: no
     sound_mode, no trims, so nothing here can raise "unsupported".
 
-    The flat power_on/set_power/muted/set_muted/source/sources/set_source/
-    audio_input/streaming_source names are deprecated and removed in 3.0.
+    The suffixed 2.3 names are deprecated aliases, removed in 3.1.
     """
 
     def __init__(
@@ -47,17 +46,17 @@ class ZoneB:
         *,
         volume: SteppableControl,
         rio: RioClient,
-        audio_input_reading: Reading | None = None,
-        streaming_source_reading: Reading | None = None,
+        audio_input: Reading | None = None,
+        streaming_source: Reading | None = None,
     ) -> None:
         self._rio = rio
         self._volume = volume
         self._sources = CountingNumberDict()
         self._power = Switch(rio.zone_b_power_on)
         self._mute = Switch(rio.zone_b_mute_enabled)
-        self._source_selector = Selector(self._sources, rio.change_zone_b_source)
-        self._audio_input_reading = audio_input_reading
-        self._streaming_source_reading = streaming_source_reading
+        self._source = Selector(self._sources, rio.change_zone_b_source)
+        self._audio_input = audio_input
+        self._streaming_source = streaming_source
 
     @property
     def power(self) -> Switch:
@@ -70,21 +69,21 @@ class ZoneB:
         return self._mute
 
     @property
-    def source_selector(self) -> Selector:
+    def source(self) -> Selector:
         """Zone B source, selectable by name."""
-        return self._source_selector
+        return self._source
 
     @property
-    def audio_input_reading(self) -> Reading | None:
+    def audio_input(self) -> Reading | None:
         """The physical audio input feeding Zone B; None on a model
         without `ZAUDIN`."""
-        return self._audio_input_reading
+        return self._audio_input
 
     @property
-    def streaming_source_reading(self) -> Reading | None:
+    def streaming_source(self) -> Reading | None:
         """The active Zone B streaming source type; None on a model
         without `ZSTREAMTYPE`."""
-        return self._streaming_source_reading
+        return self._streaming_source
 
     @property
     def volume(self) -> SteppableControl:
@@ -93,60 +92,22 @@ class ZoneB:
         return self._volume
 
     @property
-    def power_on(self) -> bool | None:
-        """DEPRECATED, removed in 3.0. Use `power.value`."""
-        warn_deprecated("ZoneB.power_on", "power.value")
-        return self._power.value
-
-    async def set_power(self, on: bool) -> None:
-        """DEPRECATED, removed in 3.0. Use `power.set()`."""
-        warn_deprecated("ZoneB.set_power()", "power.set()")
-        await self._power.set(on)
+    def source_selector(self) -> Selector:
+        """DEPRECATED, removed in 3.1. Use `source`."""
+        warn_deprecated("ZoneB.source_selector", "source")
+        return self._source
 
     @property
-    def muted(self) -> bool | None:
-        """DEPRECATED, removed in 3.0. Use `mute.value`."""
-        warn_deprecated("ZoneB.muted", "mute.value")
-        return self._mute.value
-
-    async def set_muted(self, muted: bool) -> None:
-        """DEPRECATED, removed in 3.0. Use `mute.set()`."""
-        warn_deprecated("ZoneB.set_muted()", "mute.set()")
-        await self._mute.set(muted)
+    def audio_input_reading(self) -> Reading | None:
+        """DEPRECATED, removed in 3.1. Use `audio_input`."""
+        warn_deprecated("ZoneB.audio_input_reading", "audio_input")
+        return self._audio_input
 
     @property
-    def source(self) -> str | None:
-        """DEPRECATED, removed in 3.0. Use `source_selector.value`."""
-        warn_deprecated("ZoneB.source", "source_selector.value")
-        return self._source_selector.value
-
-    @property
-    def sources(self) -> list[str]:
-        """DEPRECATED, removed in 3.0. Use `source_selector.options`."""
-        warn_deprecated("ZoneB.sources", "source_selector.options")
-        return self._source_selector.options
-
-    async def set_source(self, name: str) -> None:
-        """DEPRECATED, removed in 3.0. Use `source_selector.select()`.
-
-        Raises LyngdorfInvalidValueError for a name not in the options.
-        """
-        warn_deprecated("ZoneB.set_source()", "source_selector.select()")
-        await self._source_selector.select(name)
-
-    @property
-    def audio_input(self) -> str | None:
-        """DEPRECATED, removed in 3.0. Use `audio_input_reading.value`."""
-        warn_deprecated("ZoneB.audio_input", "audio_input_reading.value")
-        reading = self._audio_input_reading
-        return reading.value if reading is not None else None
-
-    @property
-    def streaming_source(self) -> str | None:
-        """DEPRECATED, removed in 3.0. Use `streaming_source_reading.value`."""
-        warn_deprecated("ZoneB.streaming_source", "streaming_source_reading.value")
-        reading = self._streaming_source_reading
-        return reading.value if reading is not None else None
+    def streaming_source_reading(self) -> Reading | None:
+        """DEPRECATED, removed in 3.1. Use `streaming_source`."""
+        warn_deprecated("ZoneB.streaming_source_reading", "streaming_source")
+        return self._streaming_source
 
 
 def build_zone_b(rio: RioClient) -> ZoneB | None:
@@ -166,10 +127,8 @@ def build_zone_b(rio: RioClient) -> ZoneB | None:
     return ZoneB(
         volume=volume,
         rio=rio,
-        audio_input_reading=build_reading(
-            rio, Msg.ZONE_B_AUDIO_IN, config.audio_inputs
-        ),
-        streaming_source_reading=build_reading(
+        audio_input=build_reading(rio, Msg.ZONE_B_AUDIO_IN, config.audio_inputs),
+        streaming_source=build_reading(
             rio, Msg.ZONE_B_STREAM_TYPE, config.stream_types
         ),
     )

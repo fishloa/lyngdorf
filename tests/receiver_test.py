@@ -96,26 +96,9 @@ class TestStructuralCapability:
         r = LyngdorfReceiver(FAKE_IP, LyngdorfModel.MP_60)
         assert r.host == FAKE_IP  # str, not str | None (spec §2.2)
         config = LyngdorfModel.MP_60.config
-        assert r.streaming_source_reading.options == list(config.stream_types.values())
-        assert r.audio_input_reading.options == list(config.audio_inputs.values())
-        assert r.video_input_reading.options == list(config.video_inputs.values())
-
-
-class TestDeprecatedInformationalTables:
-    def test_tables_come_from_config(self):
-        r = LyngdorfReceiver(FAKE_IP, LyngdorfModel.MP_60)
-        with pytest.warns(DeprecationWarning):
-            assert r.stream_types == list(
-                LyngdorfModel.MP_60.config.stream_types.values()
-            )
-        with pytest.warns(DeprecationWarning):
-            assert r.audio_inputs == list(
-                LyngdorfModel.MP_60.config.audio_inputs.values()
-            )
-        with pytest.warns(DeprecationWarning):
-            assert r.video_inputs == list(
-                LyngdorfModel.MP_60.config.video_inputs.values()
-            )
+        assert r.streaming_source.options == list(config.stream_types.values())
+        assert r.audio_input.options == list(config.audio_inputs.values())
+        assert r.video_input.options == list(config.video_inputs.values())
 
 
 class TestWireEventRouting:
@@ -162,48 +145,6 @@ class TestWireEventRouting:
         assert "MUTE?" in writes
 
 
-class TestDeprecatedRouting:
-    def test_zone_b_muted(self):
-        r, _ = _prepared(LyngdorfModel.MP_60)
-        _process_event(r, "!ZMUTEON")
-        with pytest.warns(DeprecationWarning):
-            assert r.zone_b.muted is True
-
-    def test_power_on(self):
-        r, writes = _prepared(LyngdorfModel.MP_60)
-        _process_event(r, "!POWER(1)")
-        with pytest.warns(DeprecationWarning):
-            assert r.power_on is True
-        assert "MUTE?" in writes
-
-
-class TestDeprecatedWrites:
-    @pytest.mark.asyncio
-    async def test_write_round_trips(self):
-        r, writes = _prepared(LyngdorfModel.MP_60)
-        with pytest.warns(DeprecationWarning):
-            await r.set_power(True)
-        with pytest.warns(DeprecationWarning):
-            await r.set_muted(True)
-        await r.volume.set(-25.0)
-        assert writes[-3:] == ["POWERONMAIN", "MUTEON", "VOL(-250)"]
-
-    @pytest.mark.asyncio
-    async def test_set_source_validates_name_and_sends_index(self):
-        r, writes = _prepared(LyngdorfModel.MP_60)
-        r._sources.count_callback("2", "")
-        r._sources.add(0, "Apple TV")
-        r._sources.add(1, "Playstation")
-        with pytest.warns(DeprecationWarning):
-            await r.set_source("Playstation")
-        assert writes[-1] == "SRC(1)"
-        sent = len(writes)
-        with pytest.warns(DeprecationWarning):
-            with pytest.raises(LyngdorfInvalidValueError):
-                await r.set_source("Nope")
-        assert len(writes) == sent
-
-
 class TestWrites:
     @pytest.mark.asyncio
     async def test_write_round_trips(self):
@@ -219,10 +160,10 @@ class TestWrites:
         r._sources.count_callback("2", "")
         r._sources.add(0, "Apple TV")
         r._sources.add(1, "Playstation")
-        await r.source_selector.select("Playstation")
+        await r.source.select("Playstation")
         assert writes[-1] == "SRC(1)"
         with pytest.raises(LyngdorfInvalidValueError):
-            await r.source_selector.select("Nope")
+            await r.source.select("Nope")
 
     def test_no_property_setter_exists_anywhere_on_the_class(self):
         """spec §3/D9: zero writable properties - the async rule's
@@ -322,7 +263,7 @@ class TestUnknownAudioInputIsReported:
         r = self._receiver()
         with caplog.at_level(logging.DEBUG, logger="lyngdorf.receiver"):
             r._audio_input_callback("37", "")
-        assert r.audio_input_reading.value == "Spotify"
+        assert r.audio_input.value == "Spotify"
         assert caplog.records == []
 
     def test_unknown_index_falls_back_and_warns(self, caplog):
@@ -331,7 +272,7 @@ class TestUnknownAudioInputIsReported:
         r = self._receiver()
         with caplog.at_level(logging.WARNING, logger="lyngdorf.receiver"):
             r._audio_input_callback("99", "")
-        assert r.audio_input_reading.value == "audio-99"
+        assert r.audio_input.value == "audio-99"
         assert len(caplog.records) == 1
         message = caplog.records[0].getMessage()
         assert "p100" in message
@@ -350,24 +291,6 @@ class TestUnknownAudioInputIsReported:
             r._audio_input_callback("98", "")
             r._audio_input_callback("99", "")
         assert len(caplog.records) == 2
-
-
-class TestDeprecatedAudioInputNames:
-    def test_known_and_unknown_index(self, caplog):
-        r = LyngdorfReceiver("127.0.0.1", LyngdorfModel.P_100)
-        r._audio_input_callback("37", "")
-        with pytest.warns(DeprecationWarning):
-            assert r.audio_input == "Spotify"
-        r._audio_input_callback("99", "")
-        with pytest.warns(DeprecationWarning):
-            assert r.audio_input == "audio-99"
-
-    def test_unregistered_reply_is_ignored(self):
-        r = LyngdorfReceiver(FAKE_IP, LyngdorfModel.TDAI_1120)
-        r._register_callbacks()
-        _process_event(r, '!AUDTYPE("PCM")')
-        with pytest.warns(DeprecationWarning):
-            assert r.audio_information is None
 
 
 class TestCallbackRegistrationMatchesModel:
@@ -401,7 +324,7 @@ class TestCallbackRegistrationMatchesModel:
         r = LyngdorfReceiver(FAKE_IP, LyngdorfModel.TDAI_1120)
         r._register_callbacks()
         _process_event(r, '!AUDTYPE("PCM")')
-        assert r.audio_information_reading is None
+        assert r.audio_information is None
 
     def test_p200_registers_max_volume_and_lipsync_but_not_trim_bass(self) -> None:
         config = LyngdorfModel.P_200.config

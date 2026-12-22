@@ -169,9 +169,9 @@ class VolumeControl(SteppableControl):
     about.
 
     That is the whole point, and it fixes issue #54. `receiver.max_volume`
-    was `None` for two different reasons - the model has no MAXVOL, or it
-    has one and has not answered yet - and nothing in the type
-    distinguished them, so `max_volume is None` read as a capability
+    (removed in 3.0) was `None` for two different reasons - the model has
+    no MAXVOL, or it has one and has not answered yet - and nothing in the
+    type distinguished them, so `max_volume is None` read as a capability
     check and was wrong on an MP that simply had not replied. Here the
     capability question is `isinstance(receiver.volume, VolumeControl)`,
     answerable at construction, and `maximum_volume` is left meaning only

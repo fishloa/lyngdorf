@@ -206,7 +206,7 @@ class ModelConfig:
             here (not computed) deliberately so a single model's bound can
             be changed later without restructuring anything. It is
             deliberately NOT narrowed to the device's live `MAXVOL`
-            setting (`Receiver.max_volume`, #40): `max_volume` is a
+            setting (`VolumeControl.maximum_volume`, #40): that is a
             user-settable speaker-protection ceiling the device already
             enforces in hardware and can change from the front panel
             mid-session, so folding it into `volume_range` would make a
@@ -215,7 +215,7 @@ class ModelConfig:
             change meaning later - a stored scene or automation built
             against the old bound would start meaning something different
             with no code change on either side. A consumer that wants the
-            live ceiling reads `max_volume` itself and decides what to do
+            live ceiling reads `maximum_volume` and decides what to do
             with it; the two concepts (what the hardware can do, versus
             what the user currently allows) are kept distinct rather than
             blended into one number. See `Receiver.volume_range`.

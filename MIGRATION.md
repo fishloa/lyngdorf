@@ -397,3 +397,36 @@ there is no fixed vocabulary), `Selector.select(name)` raises
 On the TDAI-2170 `source_selector` selects over the fixed hardware source
 table, filtered by the enabled-sources bitmask, like its RoomPerfect position
 and voicing selectors.
+
+
+# Migration — lyngdorf 2.x → 3.0
+
+From 2.3's suffixed names: nothing breaks. Drop the `_selector` / `_reading`
+suffix before 3.1, which removes the aliases.
+
+From the flat 2.x names:
+
+| Owner | 2.x | 3.0 |
+|---|---|---|
+| receiver, zone_b | `power_on` / `set_power(x)` | `power.value` / `power.set(x)` |
+| receiver, zone_b | `muted` / `set_muted(x)` | `mute.value` / `mute.set(x)` |
+| receiver, zone_b | `source` / `sources` / `set_source(x)` | `source.value` / `source.options` / `source.select(x)` |
+| receiver | `sound_mode` / `sound_modes` / `set_sound_mode(x)` | `sound_mode.value` / `.options` / `.select(x)` |
+| receiver | `room_perfect_position` / `room_perfect_positions` / `set_room_perfect_position(x)` | `room_perfect_position.value` / `.options` / `.select(x)` |
+| receiver | `voicing` / `voicings` / `set_voicing(x)` | `voicing.value` / `.options` / `.select(x)` |
+| receiver | `audio_information`, `video_information` | `audio_information.value`, `video_information.value` |
+| receiver | `audio_input` / `audio_inputs` | `audio_input.value` / `.options` |
+| receiver | `video_input` / `video_inputs` | `video_input.value` / `.options` |
+| receiver | `streaming_source` / `stream_types` | `streaming_source.value` / `.options` |
+| zone_b | `audio_input`, `streaming_source` | `audio_input.value`, `streaming_source.value` |
+| receiver | `max_volume` | `volume.maximum_volume`, after `isinstance(volume, VolumeControl)` |
+
+**SILENT**: the reused names (`source`, `sound_mode`, `room_perfect_position`,
+`voicing`, `audio_information`, `video_information`, `audio_input`,
+`video_input`, `streaming_source`) still resolve but return an object.
+`receiver.source == "HDMI 1"` is now always `False`, and an f-string renders
+the object. `is None` changes meaning too: it was "not reported yet or not
+supported", and is now only "this model does not have it"; an unreported value
+is `.value is None`. A type checker finds the comparisons under mypy's
+`strict_equality`. Every object except `source`, `power` and `mute` can be
+`None`, so guard before reading `.value`.

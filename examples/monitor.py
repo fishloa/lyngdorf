@@ -52,19 +52,19 @@ def dump_all_state(r: object) -> None:
     print_state("power", r.power.value)  # type: ignore[union-attr]
     print_state("volume", r.volume.value)  # type: ignore[union-attr]
     print_state("mute", r.mute.value)  # type: ignore[union-attr]
-    print_state("source", _v(r.source_selector))  # type: ignore[union-attr]
-    print_state("available_sources", _o(r.source_selector))  # type: ignore[union-attr]
-    print_state("streaming_source", _v(r.streaming_source_reading))  # type: ignore[union-attr]
-    print_state("audio_input", _v(r.audio_input_reading))  # type: ignore[union-attr]
-    print_state("video_input", _v(r.video_input_reading))  # type: ignore[union-attr]
-    print_state("audio_information", _v(r.audio_information_reading))  # type: ignore[union-attr]
-    print_state("video_information", _v(r.video_information_reading))  # type: ignore[union-attr]
-    print_state("sound_mode", _v(r.sound_mode_selector))  # type: ignore[union-attr]
-    print_state("available_sound_modes", _o(r.sound_mode_selector))  # type: ignore[union-attr]
-    print_state("room_perfect_position", _v(r.room_perfect_position_selector))  # type: ignore[union-attr]
-    print_state("available_rp_positions", _o(r.room_perfect_position_selector))  # type: ignore[union-attr]
-    print_state("voicing", _v(r.voicing_selector))  # type: ignore[union-attr]
-    print_state("available_voicings", _o(r.voicing_selector))  # type: ignore[union-attr]
+    print_state("source", _v(r.source))  # type: ignore[union-attr]
+    print_state("available_sources", _o(r.source))  # type: ignore[union-attr]
+    print_state("streaming_source", _v(r.streaming_source))  # type: ignore[union-attr]
+    print_state("audio_input", _v(r.audio_input))  # type: ignore[union-attr]
+    print_state("video_input", _v(r.video_input))  # type: ignore[union-attr]
+    print_state("audio_information", _v(r.audio_information))  # type: ignore[union-attr]
+    print_state("video_information", _v(r.video_information))  # type: ignore[union-attr]
+    print_state("sound_mode", _v(r.sound_mode))  # type: ignore[union-attr]
+    print_state("available_sound_modes", _o(r.sound_mode))  # type: ignore[union-attr]
+    print_state("room_perfect_position", _v(r.room_perfect_position))  # type: ignore[union-attr]
+    print_state("available_rp_positions", _o(r.room_perfect_position))  # type: ignore[union-attr]
+    print_state("voicing", _v(r.voicing))  # type: ignore[union-attr]
+    print_state("available_voicings", _o(r.voicing))  # type: ignore[union-attr]
     lip = r.lipsync  # type: ignore[union-attr]
     print_state("lipsync", lip.value if lip else None)  # type: ignore[union-attr]
     trims = r.trims  # type: ignore[union-attr]
@@ -84,11 +84,11 @@ def dump_all_state(r: object) -> None:
         print_state("zone_b_power", zb.power.value)
         print_state("zone_b_volume", zb.volume.value)
         print_state("zone_b_mute", zb.mute.value)
-        print_state("zone_b_source", zb.source_selector.value)
-        print_state("zone_b_available_sources", zb.source_selector.options)
-        print_state("zone_b_streaming_source", _v(zb.streaming_source_reading))
+        print_state("zone_b_source", zb.source.value)
+        print_state("zone_b_available_sources", zb.source.options)
+        print_state("zone_b_streaming_source", _v(zb.streaming_source))
 
-    print_state("max_volume", r.max_volume)  # type: ignore[union-attr]
+    print_state("max_volume", getattr(r.volume, "maximum_volume", None))  # type: ignore[union-attr]
 
     player = r.player  # type: ignore[union-attr]
     if player is not None:
@@ -147,15 +147,15 @@ class Monitor:
         self._check("power", self.r.power.value)  # type: ignore[union-attr]
         self._check("volume", self.r.volume.value)  # type: ignore[union-attr]
         self._check("mute", self.r.mute.value)  # type: ignore[union-attr]
-        self._check("source", _v(self.r.source_selector))  # type: ignore[union-attr]
-        self._check("streaming_source", _v(self.r.streaming_source_reading))  # type: ignore[union-attr]
-        self._check("audio_input", _v(self.r.audio_input_reading))  # type: ignore[union-attr]
-        self._check("video_input", _v(self.r.video_input_reading))  # type: ignore[union-attr]
-        self._check("audio_information", _v(self.r.audio_information_reading))  # type: ignore[union-attr]
-        self._check("video_information", _v(self.r.video_information_reading))  # type: ignore[union-attr]
-        self._check("sound_mode", _v(self.r.sound_mode_selector))  # type: ignore[union-attr]
-        self._check("room_perfect_position", _v(self.r.room_perfect_position_selector))  # type: ignore[union-attr]
-        self._check("voicing", _v(self.r.voicing_selector))  # type: ignore[union-attr]
+        self._check("source", _v(self.r.source))  # type: ignore[union-attr]
+        self._check("streaming_source", _v(self.r.streaming_source))  # type: ignore[union-attr]
+        self._check("audio_input", _v(self.r.audio_input))  # type: ignore[union-attr]
+        self._check("video_input", _v(self.r.video_input))  # type: ignore[union-attr]
+        self._check("audio_information", _v(self.r.audio_information))  # type: ignore[union-attr]
+        self._check("video_information", _v(self.r.video_information))  # type: ignore[union-attr]
+        self._check("sound_mode", _v(self.r.sound_mode))  # type: ignore[union-attr]
+        self._check("room_perfect_position", _v(self.r.room_perfect_position))  # type: ignore[union-attr]
+        self._check("voicing", _v(self.r.voicing))  # type: ignore[union-attr]
         lip = self.r.lipsync  # type: ignore[union-attr]
         self._check("lipsync", lip.value if lip else None)  # type: ignore[union-attr]
 
@@ -176,8 +176,8 @@ class Monitor:
             self._check("zone_b_power", zb.power.value)
             self._check("zone_b_volume", zb.volume.value)
             self._check("zone_b_mute", zb.mute.value)
-            self._check("zone_b_source", zb.source_selector.value)
-            self._check("zone_b_streaming_source", _v(zb.streaming_source_reading))
+            self._check("zone_b_source", zb.source.value)
+            self._check("zone_b_streaming_source", _v(zb.streaming_source))
 
         if self.r.player is not None:  # type: ignore[union-attr]
             self._check("play_mode", self.r.player.play_mode)  # type: ignore[union-attr]

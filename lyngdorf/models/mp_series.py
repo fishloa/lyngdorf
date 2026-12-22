@@ -135,7 +135,7 @@ MP_MESSAGES: dict[Msg, str] = {
     # answered !MAXVOL(0), i.e. 0.0 dB - outside that documented range -
     # and docs/p-series.md documents yet another range for the same
     # command (-550..240, -55.0..+24.0 dB). The vendor-documented bounds
-    # are therefore not reliable, so Receiver.max_volume (device.py)
+    # are therefore not reliable, so VolumeControl.maximum_volume
     # reads and surfaces this value without validating it against any
     # range. Do not add validation.
     Msg.MAX_VOLUME: "MAXVOL",

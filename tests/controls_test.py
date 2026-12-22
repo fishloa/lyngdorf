@@ -446,7 +446,7 @@ class TestLipsyncIsIntegral:
 class TestMaximumVolumeIsStructural:
     """Issue #54, and the last runtime-varying None on the receiver.
 
-    `receiver.max_volume` was None for two different reasons - the model
+    `receiver.max_volume`, removed in 3.0, was None for two different reasons - the model
     has no MAXVOL command, or it has one and has not answered yet - with
     nothing in the type to tell them apart. So `max_volume is None` read
     as a capability check and was wrong on an MP that had simply not
@@ -481,10 +481,7 @@ class TestMaximumVolumeIsStructural:
             r._volume_callback("-400", "")
             after = {n: getattr(r, n) is None for n in before}
         flipped = sorted(n for n in before if before[n] and not after[n])
-        assert flipped == ["max_volume"], (
-            f"properties whose None varies at runtime: {flipped}. Only the "
-            f"deprecated max_volume may, and it goes in 3.0."
-        )
+        assert flipped == [], f"properties whose None varies at runtime: {flipped}"
 
     @pytest.mark.parametrize("model", list(LyngdorfModel))
     def test_the_capability_is_the_type(self, model):
@@ -512,12 +509,3 @@ class TestMaximumVolumeIsStructural:
         r._max_volume_callback("0", "")
         assert isinstance(r.volume, VolumeControl)
         assert r.volume.maximum_volume == 0.0
-
-    def test_the_old_accessor_still_works_and_warns(self):
-        """One release of overlap, so a consumer can move its pin and its
-        code in separate commits."""
-        r = LyngdorfReceiver("127.0.0.1", LyngdorfModel.MP_60)
-        r._register_callbacks()
-        r._max_volume_callback("-200", "")
-        with pytest.warns(DeprecationWarning, match="3.0"):
-            assert r.max_volume == -20.0
