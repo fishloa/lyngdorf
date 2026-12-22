@@ -1,4 +1,4 @@
-"""LyngdorfReceiver: the entire 2.0 public receiver surface (design §2.2).
+"""LyngdorfReceiver: the entire public receiver surface (design §2.2).
 
 Pure assembly plus cached state (design §4): owns the internal
 LyngdorfApi (wire client + streaming engine), builds the components from
@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import warnings
 from collections.abc import Callable, Mapping, Sequence
 
 import aiohttp
@@ -42,7 +41,6 @@ from .controls import (
     build_trims,
     build_volume,
 )
-from .exceptions import LyngdorfInvalidValueError
 from .models import LyngdorfModel, NumericRange
 from .rio import (
     MP_DIALECT,
@@ -98,10 +96,6 @@ _DIALECTS: dict[LyngdorfModel, Dialect] = {
     LyngdorfModel.TDAI_3400: TDAI_DIALECT,
     LyngdorfModel.TDAI_2170: TDAI_2170_DIALECT,
 }
-
-
-def _value(reading: Reading | None) -> str | None:
-    return reading.value if reading is not None else None
 
 
 class LyngdorfReceiver:
@@ -171,47 +165,40 @@ class LyngdorfReceiver:
         self._room_perfect_positions = CountingNumberDict()
         self._voicings = CountingNumberDict()
         self._name: str | None = None
-        self._max_volume: float | None = None
 
         self._power = Switch(self._api.power_on)
         self._mute = Switch(self._api.mute_enabled)
-        self._source_selector = Selector(self._sources, self._api.change_source)
-        self._sound_mode_selector = build_selector(
+        self._source = Selector(self._sources, self._api.change_source)
+        self._sound_mode = build_selector(
             self._api, Msg.AUDIO_MODE, self._api.change_sound_mode, self._sound_modes
         )
-        self._room_perfect_position_selector = build_selector(
+        self._room_perfect_position = build_selector(
             self._api,
             Msg.ROOM_PERFECT_POSITION,
             self._api.change_room_perfect_position,
             self._room_perfect_positions,
         )
-        self._voicing_selector = build_selector(
+        self._voicing = build_selector(
             self._api,
             Msg.ROOM_PERFECT_VOICING,
             self._api.change_voicing,
             self._voicings,
         )
-        self._audio_information_reading = build_reading(self._api, Msg.AUDIO_TYPE)
-        self._video_information_reading = build_reading(self._api, Msg.VIDEO_TYPE)
-        self._audio_input_reading = build_reading(
-            self._api, Msg.AUDIO_IN, self._audio_inputs
-        )
-        self._video_input_reading = build_reading(
-            self._api, Msg.VIDEO_IN, self._video_inputs
-        )
-        self._streaming_source_reading = build_reading(
+        self._audio_information = build_reading(self._api, Msg.AUDIO_TYPE)
+        self._video_information = build_reading(self._api, Msg.VIDEO_TYPE)
+        self._audio_input = build_reading(self._api, Msg.AUDIO_IN, self._audio_inputs)
+        self._video_input = build_reading(self._api, Msg.VIDEO_IN, self._video_inputs)
+        self._streaming_source = build_reading(
             self._api, Msg.STREAM_TYPE, self._stream_types
         )
         self._gated_objects: dict[Msg, object | None] = {
-            Msg.AUDIO_IN: self._audio_input_reading,
-            Msg.VIDEO_IN: self._video_input_reading,
-            Msg.VIDEO_TYPE: self._video_information_reading,
-            Msg.STREAM_TYPE: self._streaming_source_reading,
-            Msg.ZONE_B_AUDIO_IN: (
-                self._zone_b.audio_input_reading if self._zone_b else None
-            ),
+            Msg.AUDIO_IN: self._audio_input,
+            Msg.VIDEO_IN: self._video_input,
+            Msg.VIDEO_TYPE: self._video_information,
+            Msg.STREAM_TYPE: self._streaming_source,
+            Msg.ZONE_B_AUDIO_IN: (self._zone_b.audio_input if self._zone_b else None),
             Msg.ZONE_B_STREAM_TYPE: (
-                self._zone_b.streaming_source_reading if self._zone_b else None
+                self._zone_b.streaming_source if self._zone_b else None
             ),
         }
         self._notification_callbacks: list[Callable[[], None]] = []
@@ -285,7 +272,7 @@ class LyngdorfReceiver:
         register_notification_callback - unchanged semantics.)"""
         return register_in_list(self._notification_callbacks, callback)
 
-    # -- power ---------------------------------------------------------------
+    # -- power, volume & mute ------------------------------------------------
 
     @property
     def power(self) -> Switch:
@@ -293,250 +280,124 @@ class LyngdorfReceiver:
         return self._power
 
     @property
-    def power_on(self) -> bool | None:
-        """DEPRECATED, removed in 3.0. Use `power.value`."""
-        warn_deprecated("power_on", "power.value")
-        return self._power.value
-
-    async def set_power(self, on: bool) -> None:
-        """DEPRECATED, removed in 3.0. Use `power.set()`."""
-        warn_deprecated("set_power()", "power.set()")
-        await self._power.set(on)
-
-    # -- volume & mute --------------------------------------------------------
-
-    @property
     def volume(self) -> SteppableControl:
         """Main-zone volume - see NumericControl.range for the advisory
-        contract, and max_volume for the live user ceiling."""
+        contract. A VolumeControl, carrying the live user ceiling as
+        `maximum_volume`, on a model that reports one."""
         return self._volume
-
-    @property
-    def max_volume(self) -> float | None:
-        """DEPRECATED, removed in 3.0. Use `volume.maximum_volume`, and
-        `isinstance(volume, VolumeControl)` for the capability.
-
-        Kept one release with a warning rather than removed outright,
-        because that is the window a consumer needs to change a pin and
-        change code in separate commits.
-
-        The reason it moved is issue #54: None here means two different
-        things - the model has no MAXVOL command (the whole TDAI family)
-        or it has one and has not answered yet - and nothing in the type
-        tells them apart, so `max_volume is None` reads as a capability
-        check and is wrong on an MP that has simply not replied. It was
-        the last property on the receiver whose None varied at runtime.
-
-        On the control that ambiguity is gone: a model without the
-        feature has no VolumeControl, so `maximum_volume` is left meaning
-        only "not reported yet".
-        """
-        warnings.warn(
-            "max_volume is deprecated and will be removed in lyngdorf 3.0; "
-            "use volume.maximum_volume (and isinstance(volume, "
-            "VolumeControl) for the capability)",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        return self._max_volume
 
     @property
     def mute(self) -> Switch:
         """Main-zone mute."""
         return self._mute
 
-    @property
-    def muted(self) -> bool | None:
-        """DEPRECATED, removed in 3.0. Use `mute.value`."""
-        warn_deprecated("muted", "mute.value")
-        return self._mute.value
+    # -- selections & readings -----------------------------------------------
 
-    async def set_muted(self, muted: bool) -> None:
-        """DEPRECATED, removed in 3.0. Use `mute.set()`."""
-        warn_deprecated("set_muted()", "mute.set()")
-        await self._mute.set(muted)
+    @property
+    def source(self) -> Selector:
+        """Main-zone source, selectable by name. Every model has one."""
+        return self._source
+
+    @property
+    def sound_mode(self) -> Selector | None:
+        """Audio processing mode; None on a model without `Msg.AUDIO_MODE`."""
+        return self._sound_mode
+
+    @property
+    def room_perfect_position(self) -> Selector | None:
+        """RoomPerfect focus position; None on a model without
+        `Msg.ROOM_PERFECT_POSITION`."""
+        return self._room_perfect_position
+
+    @property
+    def voicing(self) -> Selector | None:
+        """RoomPerfect voicing; None on a model without
+        `Msg.ROOM_PERFECT_VOICING`."""
+        return self._voicing
+
+    @property
+    def audio_information(self) -> Reading | None:
+        """Incoming audio format; None on a model without `Msg.AUDIO_TYPE`."""
+        return self._audio_information
+
+    @property
+    def video_information(self) -> Reading | None:
+        """Incoming video format; None on a model without `Msg.VIDEO_TYPE`."""
+        return self._video_information
+
+    @property
+    def audio_input(self) -> Reading | None:
+        """Active physical audio input; None on a model without
+        `Msg.AUDIO_IN`."""
+        return self._audio_input
+
+    @property
+    def video_input(self) -> Reading | None:
+        """Active physical video input; None on a model without
+        `Msg.VIDEO_IN`."""
+        return self._video_input
+
+    @property
+    def streaming_source(self) -> Reading | None:
+        """Active streaming source type; None on a model without
+        `Msg.STREAM_TYPE`."""
+        return self._streaming_source
+
+    # -- 2.3 names, removed in 3.1 -------------------------------------------
 
     @property
     def source_selector(self) -> Selector:
-        return self._source_selector
+        """DEPRECATED, removed in 3.1. Use `source`."""
+        warn_deprecated("source_selector", "source")
+        return self._source
 
     @property
     def sound_mode_selector(self) -> Selector | None:
-        return self._sound_mode_selector
+        """DEPRECATED, removed in 3.1. Use `sound_mode`."""
+        warn_deprecated("sound_mode_selector", "sound_mode")
+        return self._sound_mode
 
     @property
     def room_perfect_position_selector(self) -> Selector | None:
-        return self._room_perfect_position_selector
+        """DEPRECATED, removed in 3.1. Use `room_perfect_position`."""
+        warn_deprecated("room_perfect_position_selector", "room_perfect_position")
+        return self._room_perfect_position
 
     @property
     def voicing_selector(self) -> Selector | None:
-        return self._voicing_selector
+        """DEPRECATED, removed in 3.1. Use `voicing`."""
+        warn_deprecated("voicing_selector", "voicing")
+        return self._voicing
 
     @property
     def audio_information_reading(self) -> Reading | None:
-        return self._audio_information_reading
+        """DEPRECATED, removed in 3.1. Use `audio_information`."""
+        warn_deprecated("audio_information_reading", "audio_information")
+        return self._audio_information
 
     @property
     def video_information_reading(self) -> Reading | None:
-        return self._video_information_reading
+        """DEPRECATED, removed in 3.1. Use `video_information`."""
+        warn_deprecated("video_information_reading", "video_information")
+        return self._video_information
 
     @property
     def audio_input_reading(self) -> Reading | None:
-        return self._audio_input_reading
+        """DEPRECATED, removed in 3.1. Use `audio_input`."""
+        warn_deprecated("audio_input_reading", "audio_input")
+        return self._audio_input
 
     @property
     def video_input_reading(self) -> Reading | None:
-        return self._video_input_reading
+        """DEPRECATED, removed in 3.1. Use `video_input`."""
+        warn_deprecated("video_input_reading", "video_input")
+        return self._video_input
 
     @property
     def streaming_source_reading(self) -> Reading | None:
-        return self._streaming_source_reading
-
-    @property
-    def source(self) -> str | None:
-        """DEPRECATED, removed in 3.0. Use `source_selector.value`."""
-        warn_deprecated("source", "source_selector.value")
-        return self._source_selector.value
-
-    @property
-    def sources(self) -> list[str]:
-        """DEPRECATED, removed in 3.0. Use `source_selector.options`."""
-        warn_deprecated("sources", "source_selector.options")
-        return list(self._sources.values())
-
-    async def set_source(self, name: str) -> None:
-        """DEPRECATED, removed in 3.0. Use `source_selector.select()`.
-
-        Raises LyngdorfInvalidValueError for a name not in sources
-        (unchanged 1.x semantics - the wire carries an index)."""
-        warn_deprecated("set_source()", "source_selector.select()")
-        index = self._sources.lookupIndex(name)
-        if index < 0:
-            raise LyngdorfInvalidValueError(
-                f"{name} is not a valid source name, and cannot be chosen"
-            )
-        self._api.change_source(index)
-
-    @property
-    def sound_mode(self) -> str | None:
-        """DEPRECATED, removed in 3.0. Use `sound_mode_selector.value`."""
-        warn_deprecated("sound_mode", "sound_mode_selector.value")
-        return _value(self._sound_mode_selector)
-
-    @property
-    def sound_modes(self) -> list[str]:
-        """DEPRECATED, removed in 3.0. Use `sound_mode_selector.options`."""
-        warn_deprecated("sound_modes", "sound_mode_selector.options")
-        return list(self._sound_modes.values())
-
-    async def set_sound_mode(self, name: str) -> None:
-        """DEPRECATED, removed in 3.0. Use `sound_mode_selector.select()`."""
-        warn_deprecated("set_sound_mode()", "sound_mode_selector.select()")
-        index = self._sound_modes.lookupIndex(name)
-        if index < 0:
-            raise LyngdorfInvalidValueError(
-                f"{name} is not a valid sound mode name, and cannot be chosen"
-            )
-        self._api.change_sound_mode(index)
-
-    @property
-    def room_perfect_position(self) -> str | None:
-        """DEPRECATED, removed in 3.0. Use
-        `room_perfect_position_selector.value`."""
-        warn_deprecated("room_perfect_position", "room_perfect_position_selector.value")
-        return _value(self._room_perfect_position_selector)
-
-    @property
-    def room_perfect_positions(self) -> list[str]:
-        """DEPRECATED, removed in 3.0. Use
-        `room_perfect_position_selector.options`."""
-        warn_deprecated(
-            "room_perfect_positions", "room_perfect_position_selector.options"
-        )
-        return list(self._room_perfect_positions.values())
-
-    async def set_room_perfect_position(self, name: str) -> None:
-        """DEPRECATED, removed in 3.0. Use
-        `room_perfect_position_selector.select()`."""
-        warn_deprecated(
-            "set_room_perfect_position()", "room_perfect_position_selector.select()"
-        )
-        index = self._room_perfect_positions.lookupIndex(name)
-        if index < 0:
-            raise LyngdorfInvalidValueError(
-                f"{name} is not a valid RoomPerfect position, and cannot be chosen"
-            )
-        self._api.change_room_perfect_position(index)
-
-    @property
-    def voicing(self) -> str | None:
-        """DEPRECATED, removed in 3.0. Use `voicing_selector.value`."""
-        warn_deprecated("voicing", "voicing_selector.value")
-        return _value(self._voicing_selector)
-
-    @property
-    def voicings(self) -> list[str]:
-        """DEPRECATED, removed in 3.0. Use `voicing_selector.options`."""
-        warn_deprecated("voicings", "voicing_selector.options")
-        return list(self._voicings.values())
-
-    async def set_voicing(self, name: str) -> None:
-        """DEPRECATED, removed in 3.0. Use `voicing_selector.select()`."""
-        warn_deprecated("set_voicing()", "voicing_selector.select()")
-        index = self._voicings.lookupIndex(name)
-        if index < 0:
-            raise LyngdorfInvalidValueError(
-                f"{name} is not a valid voicing, and cannot be chosen"
-            )
-        self._api.change_voicing(index)
-
-    @property
-    def audio_input(self) -> str | None:
-        """DEPRECATED, removed in 3.0. Use `audio_input_reading.value`."""
-        warn_deprecated("audio_input", "audio_input_reading.value")
-        return _value(self._audio_input_reading)
-
-    @property
-    def audio_inputs(self) -> list[str]:
-        """DEPRECATED, removed in 3.0. Use `audio_input_reading.options`."""
-        warn_deprecated("audio_inputs", "audio_input_reading.options")
-        return list(self._audio_inputs.values())
-
-    @property
-    def audio_information(self) -> str | None:
-        """DEPRECATED, removed in 3.0. Use `audio_information_reading.value`."""
-        warn_deprecated("audio_information", "audio_information_reading.value")
-        return _value(self._audio_information_reading)
-
-    @property
-    def video_input(self) -> str | None:
-        """DEPRECATED, removed in 3.0. Use `video_input_reading.value`."""
-        warn_deprecated("video_input", "video_input_reading.value")
-        return _value(self._video_input_reading)
-
-    @property
-    def video_inputs(self) -> list[str]:
-        """DEPRECATED, removed in 3.0. Use `video_input_reading.options`."""
-        warn_deprecated("video_inputs", "video_input_reading.options")
-        return list(self._video_inputs.values())
-
-    @property
-    def video_information(self) -> str | None:
-        """DEPRECATED, removed in 3.0. Use `video_information_reading.value`."""
-        warn_deprecated("video_information", "video_information_reading.value")
-        return _value(self._video_information_reading)
-
-    @property
-    def streaming_source(self) -> str | None:
-        """DEPRECATED, removed in 3.0. Use `streaming_source_reading.value`."""
-        warn_deprecated("streaming_source", "streaming_source_reading.value")
-        return _value(self._streaming_source_reading)
-
-    @property
-    def stream_types(self) -> list[str]:
-        """DEPRECATED, removed in 3.0. Use `streaming_source_reading.options`."""
-        warn_deprecated("stream_types", "streaming_source_reading.options")
-        return list(self._stream_types.values())
+        """DEPRECATED, removed in 3.1. Use `streaming_source`."""
+        warn_deprecated("streaming_source_reading", "streaming_source")
+        return self._streaming_source
 
     # -- numeric controls ------------------------------------------------------
 
@@ -650,9 +511,9 @@ class LyngdorfReceiver:
             self._register_callback(Msg.TRIM_BASS, self._trim_bass_callback)
         if Trim.TREBLE in self._trims:
             self._register_callback(Msg.TRIM_TREBLE, self._trim_treble_callback)
-        if self._audio_information_reading is not None:
+        if self._audio_information is not None:
             self._register_callback(Msg.AUDIO_TYPE, self._audio_info_callback)
-        if self._sound_mode_selector is not None:
+        if self._sound_mode is not None:
             self._register_callback(
                 Msg.AUDIO_MODES_COUNT, self._sound_modes.count_callback
             )
@@ -672,9 +533,8 @@ class LyngdorfReceiver:
         self._notify_notification_callbacks()
 
     def _max_volume_callback(self, param1: str, ignored: str) -> None:
-        self._max_volume = convert_decibel(param1)
         if isinstance(self._volume, VolumeControl):
-            self._volume._update_maximum_volume(self._max_volume)
+            self._volume._update_maximum_volume(convert_decibel(param1))
         self._notify_notification_callbacks()
 
     def _zone_b_volume_callback(self, param1: str, ignored: str) -> None:
@@ -710,7 +570,7 @@ class LyngdorfReceiver:
             selector._update(name)
 
     def _set_source(self, name: str | None) -> None:
-        self._source_selector._update(name)
+        self._source._update(name)
 
     def _source_callback(self, param1: str, param2: str) -> None:
         if self._sources.is_full():
@@ -742,7 +602,7 @@ class LyngdorfReceiver:
     def _zone_b_source_callback(self, param1: str, param2: str) -> None:
         if (zb := self._zone_b) is not None:
             if zb._sources.is_full():
-                zb._source_selector._update(param2)
+                zb._source._update(param2)
             else:
                 zb._sources.add(int(param1), param2)
         self._notify_notification_callbacks()
@@ -785,45 +645,45 @@ class LyngdorfReceiver:
         return f"audio-{param1}"
 
     def _audio_input_callback(self, param1: str, param2: str) -> None:
-        if (reading := self._audio_input_reading) is not None:
+        if (reading := self._audio_input) is not None:
             reading._update(self._name_audio_input(param1))
         self._notify_notification_callbacks()
 
     def _zone_b_audio_input_callback(self, param1: str, param2: str) -> None:
         if (zb := self._zone_b) is not None:
-            if (reading := zb._audio_input_reading) is not None:
+            if (reading := zb._audio_input) is not None:
                 reading._update(self._name_audio_input(param1))
         self._notify_notification_callbacks()
 
     def _video_input_callback(self, param1: str, param2: str) -> None:
-        if (reading := self._video_input_reading) is not None:
+        if (reading := self._video_input) is not None:
             reading._update(self._video_inputs.get(int(param1), f"video-{param1}"))
         self._notify_notification_callbacks()
 
     def _stream_type_callback(self, param1: str, param2: str) -> None:
-        if (reading := self._streaming_source_reading) is not None:
+        if (reading := self._streaming_source) is not None:
             reading._update(self._stream_types.get(int(param1), f"video-{param1}"))
         self._notify_notification_callbacks()
 
     def _zone_b_stream_type_callback(self, param1: str, param2: str) -> None:
         if (zb := self._zone_b) is not None:
-            if (reading := zb._streaming_source_reading) is not None:
+            if (reading := zb._streaming_source) is not None:
                 reading._update(self._stream_types.get(int(param1), f"video-{param1}"))
         self._notify_notification_callbacks()
 
     def _audio_info_callback(self, param1: str, param2: str) -> None:
-        if (reading := self._audio_information_reading) is not None:
+        if (reading := self._audio_information) is not None:
             reading._update(param1)
         self._notify_notification_callbacks()
 
     def _video_info_callback(self, param1: str, param2: str) -> None:
-        if (reading := self._video_information_reading) is not None:
+        if (reading := self._video_information) is not None:
             reading._update(param1)
         self._notify_notification_callbacks()
 
     def _sound_mode_callback(self, param1: str, param2: str) -> None:
         if self._sound_modes.is_full():
-            self._set_selector(self._sound_mode_selector, param2)
+            self._set_selector(self._sound_mode, param2)
             self._notify_notification_callbacks()
         else:
             self._sound_modes.add(int(param1), param2)
@@ -859,7 +719,7 @@ class LyngdorfReceiver:
 
     def _room_perfect_position_callback(self, param1: str, param2: str) -> None:
         if self._room_perfect_positions.is_full():
-            self._set_selector(self._room_perfect_position_selector, param2)
+            self._set_selector(self._room_perfect_position, param2)
             self._notify_notification_callbacks()
         else:
             self._room_perfect_positions.add(int(param1), param2)
@@ -868,7 +728,7 @@ class LyngdorfReceiver:
         index_str, _, name = param1.partition(",")
         name = name.strip('"')
         if self._room_perfect_positions.is_full():
-            self._set_selector(self._room_perfect_position_selector, name)
+            self._set_selector(self._room_perfect_position, name)
             self._notify_notification_callbacks()
         else:
             self._room_perfect_positions.add(int(index_str), name)
@@ -886,14 +746,14 @@ class LyngdorfReceiver:
 
     def _fixed_room_perfect_position_callback(self, param1: str, param2: str) -> None:
         self._set_selector(
-            self._room_perfect_position_selector,
+            self._room_perfect_position,
             self._room_perfect_positions.get(int(param1)),
         )
         self._notify_notification_callbacks()
 
     def _voicing_callback(self, param1: str, param2: str) -> None:
         if self._voicings.is_full():
-            self._set_selector(self._voicing_selector, param2)
+            self._set_selector(self._voicing, param2)
             self._notify_notification_callbacks()
         else:
             self._voicings.add(int(param1), param2)
@@ -902,7 +762,7 @@ class LyngdorfReceiver:
         index_str, _, name = param1.partition(",")
         name = name.strip('"')
         if self._voicings.is_full():
-            self._set_selector(self._voicing_selector, name)
+            self._set_selector(self._voicing, name)
             self._notify_notification_callbacks()
         else:
             self._voicings.add(int(index_str), name)
@@ -915,7 +775,7 @@ class LyngdorfReceiver:
         )
 
     def _fixed_voicing_callback(self, param1: str, param2: str) -> None:
-        self._set_selector(self._voicing_selector, self._voicings.get(int(param1)))
+        self._set_selector(self._voicing, self._voicings.get(int(param1)))
         self._notify_notification_callbacks()
 
     def _lipsync_callback(self, param1: str, param2: str) -> None:

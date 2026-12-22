@@ -37,7 +37,7 @@ between, and `!MUTEOFF` while on. So the mute setters cannot be
 confirmed either way from standby, and an earlier record here claiming
 `!MUTEON` was *applied* was a misreading of that.
 
-Avoid it by checking `receiver.power_on` before writing. Raising a
+Avoid it by checking `receiver.power.value` before writing. Raising a
 distinct exception instead was specified in detail and **dropped** — see
 [#59](https://github.com/fishloa/lyngdorf/issues/59) for why, in short:
 no other Home Assistant media player raises on device-off, and the

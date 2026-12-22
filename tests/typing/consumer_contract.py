@@ -19,7 +19,10 @@ from lyngdorf import (
     LyngdorfReceiver,
     NumericControl,
     Player,
+    Reading,
+    Selector,
     SteppableControl,
+    Switch,
     Trim,
     ZoneB,
     create_receiver,
@@ -29,30 +32,46 @@ from lyngdorf import (
 @dataclass(frozen=True, kw_only=True)
 class SelectDescription:
     key: str
-    options_fn: Callable[[LyngdorfReceiver], list[str]]
-    current_fn: Callable[[LyngdorfReceiver], str | None]
-    select_fn: Callable[[LyngdorfReceiver, str], Awaitable[None]]
+    selector_fn: Callable[[LyngdorfReceiver], Selector | None]
 
 
-SOURCE = SelectDescription(
-    key="source",
-    options_fn=lambda r: r.sources,
-    current_fn=lambda r: r.source,
-    select_fn=lambda r, v: r.set_source(v),
-)
+SOURCE = SelectDescription(key="source", selector_fn=lambda r: r.source)
+SELECTS = [
+    SOURCE,
+    SelectDescription(key="voicing", selector_fn=lambda r: r.voicing),
+    SelectDescription(key="voicing_2_3", selector_fn=lambda r: r.voicing_selector),
+]
+
+
+async def select(selector: Selector, name: str) -> str | None:
+    if name in selector.options:
+        await selector.select(name)
+    return selector.value
+
+
+@dataclass(frozen=True, kw_only=True)
+class SensorDescription:
+    key: str
+    reading_fn: Callable[[LyngdorfReceiver], Reading | None]
+
+
+SENSORS = [
+    SensorDescription(key="audio_input", reading_fn=lambda r: r.audio_input),
+    SensorDescription(key="a_selector_reads", reading_fn=lambda r: r.sound_mode),
+]
 
 
 @dataclass(frozen=True, kw_only=True)
 class SwitchDescription:
     key: str
-    is_on_fn: Callable[[LyngdorfReceiver], bool | None]
-    set_fn: Callable[[LyngdorfReceiver, bool], Awaitable[None]]
+    switch_fn: Callable[[LyngdorfReceiver], Switch]
+    set_fn: Callable[[Switch, bool], Awaitable[None]]
 
 
 MUTE = SwitchDescription(
     key="mute",
-    is_on_fn=lambda r: r.muted,
-    set_fn=lambda r, v: r.set_muted(v),
+    switch_fn=lambda r: r.mute,
+    set_fn=lambda s, v: s.set(v),
 )
 
 
@@ -118,9 +137,9 @@ async def _pause(player: Player) -> bool:
 #     await ctl.up()
 #
 # def assign_a_read_only_property(receiver: LyngdorfReceiver) -> None:
-#     # error: Property "power_on" defined in "LyngdorfReceiver" is
+#     # error: Property "power" defined in "LyngdorfReceiver" is
 #     #   read-only  [misc]
-#     receiver.power_on = True
+#     receiver.power = True
 
 
 # ---------------------------------------------------------------------------
@@ -136,13 +155,13 @@ async def _pause(player: Player) -> bool:
 
 async def the_natural_form_is_the_checked_form(host: str) -> bool | None:
     receiver = await create_receiver(host)  # no annotation, on purpose
-    return receiver.muted
+    return receiver.mute.value
 
 
 async def the_factory_result_satisfies_the_receiver_signatures(
     host: str, model: LyngdorfModel
-) -> list[str]:
-    return SOURCE.options_fn(await create_receiver(host, model))
+) -> Selector | None:
+    return SOURCE.selector_fn(await create_receiver(host, model))
 
 
 # --- Negative case: MUST fail. Uncomment to verify the pin. ---
