@@ -141,21 +141,27 @@ P_DIALECT = dataclasses.replace(BASE_DIALECT, video=_MP_P_VIDEO, zone_b=_MP_P_ZO
 # distinct MUTEON/MUTEOFF; SRCNAME/RPNAME/VOINAME comma-packed names
 # instead of the MP/P bare index+name burst; no video/Zone B/surround
 # trim (base no-op applies).
+# At VERB(1) a change is pushed in the form of the query reply, which for the
+# current source, position and voicing is the bare index (!SRC(n), !RP(n),
+# !VOI(n)). Those are followed as well as the name-bearing replies.
 TDAI_DIALECT = dataclasses.replace(
     BASE_DIALECT,
     mute=((Msg.MUTE, "_mute_callback"),),
     source=(
         (Msg.SOURCES_COUNT, "_sources.count_callback"),
         (Msg.SOURCE_NAME, "_source_name_callback"),
+        (Msg.SOURCE, "_fixed_source_callback"),
         (Msg.STREAM_TYPE, "_stream_type_callback"),
     ),
     room_perfect_position=(
         (Msg.ROOM_PERFECT_POSITIONS_COUNT, "_room_perfect_positions.count_callback"),
         (Msg.ROOM_PERFECT_POSITION_NAME, "_room_perfect_position_name_callback"),
+        (Msg.ROOM_PERFECT_POSITION, "_fixed_room_perfect_position_callback"),
     ),
     voicing=(
         (Msg.ROOM_PERFECT_VOICINGS_COUNT, "_voicings.count_callback"),
         (Msg.ROOM_PERFECT_VOICING_NAME, "_voicing_name_callback"),
+        (Msg.ROOM_PERFECT_VOICING, "_fixed_voicing_callback"),
     ),
 )
 
