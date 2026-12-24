@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.0.1
+
+### Fixed
+
+- TDAI-1120 and TDAI-3400: a source, RoomPerfect position or voicing changed
+  after connecting is now followed. The amp pushes the bare index, which was
+  ignored until the next reconnect. Thanks to @Pharkie (#65).
+- `connected` goes `False` when the device drops off the network, and
+  `on_change` callbacks run when the link drops and returns. A link that dies
+  without closing is still only noticed by the keepalive, after about six
+  minutes. Thanks to @Pharkie (#65).
+- A link that dropped again while reconnecting was never retried.
+
 ## 3.0.0
 
 **Breaking.** The structural-capability objects move to the natural names, and
