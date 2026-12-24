@@ -492,6 +492,7 @@ class LyngdorfReceiver:
         idempotent-by-construction on the api's dispatch registry; called
         by connect(), and directly by tests that drive _process_event
         without a socket."""
+        self._api.register_link_callback(self._notify_notification_callbacks)
         self._register_callback(Msg.DEVICE, self._name_callback)
         self._register_callback(Msg.VOLUME, self._volume_callback)
         if isinstance(self._volume, VolumeControl):

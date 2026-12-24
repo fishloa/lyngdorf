@@ -71,6 +71,7 @@ class RioClient:
         # handed, which mypy 1.x refuses to infer.
         self._callbacks: dict[str, list[Callable[[str, str], None]]] = {}
         self._notification_callbacks: list[Callable[[], None]] = []
+        self._link_callbacks: list[Callable[[], None]] = []
         self._absolute_setter_tokens = _absolute_setter_tokens_for_model(model)
         self._write_queue: list[_QueuedWrite] = []
         self._write_queue_task: asyncio.Task[None] | None = None
@@ -133,6 +134,8 @@ class RioClient:
         self._stop_write_queue()
         if not self._connection_enabled:
             return
+        # Tell callers the link is gone: no more messages will arrive to do it.
+        self._notify_link_callbacks()
         # Only ever run one reconnect loop. This handler can fire more than
         # once for a single drop (eof_received + connection_lost, and the
         # monitor's close() + explicit call); spawning a task each time opens
@@ -170,6 +173,7 @@ class RioClient:
                     )
                 else:
                     _LOGGER.info("%s: Lyngdorf reconnected", self.host)
+                    self._notify_link_callbacks()
                     return
 
             await asyncio.sleep(backoff)
@@ -544,6 +548,18 @@ class RioClient:
         """
         return register_in_list(self._notification_callbacks, callback)
 
+    def register_link_callback(
+        self, callback: Callable[[], None]
+    ) -> Callable[[], None]:
+        """Fires when the link drops and when it returns. No message arrives
+        to report either, so the notification callbacks alone would miss them.
+        Returns an idempotent unsubscribe."""
+        return register_in_list(self._link_callbacks, callback)
+
+    def _notify_link_callbacks(self) -> None:
+        for callback in list(self._link_callbacks):
+            callback()
+
     def un_register_notification_callback(self, callback: Callable[[], None]) -> None:
         with contextlib.suppress(ValueError):
             self._notification_callbacks.remove(callback)
@@ -603,8 +619,8 @@ class RioClient:
 
     @property
     def connected(self) -> bool:
-        """Return True if telnet connection is enabled."""
-        return self._connection_enabled
+        """Return True while the link to the receiver is up."""
+        return self._protocol is not None
 
     @property
     def healthy(self) -> bool:
