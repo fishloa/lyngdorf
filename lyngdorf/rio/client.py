@@ -172,9 +172,13 @@ class RioClient:
                         exc_info=True,
                     )
                 else:
-                    _LOGGER.info("%s: Lyngdorf reconnected", self.host)
-                    self._notify_link_callbacks()
-                    return
+                    # The link can drop again while the setup burst is being
+                    # sent. _handle_disconnected leaves that to this task,
+                    # so returning here would end every further attempt.
+                    if self.connected:
+                        _LOGGER.info("%s: Lyngdorf reconnected", self.host)
+                        self._notify_link_callbacks()
+                        return
 
             await asyncio.sleep(backoff)
             backoff = min(RECONNECT_MAX_WAIT, backoff * RECONNECT_SCALE)
