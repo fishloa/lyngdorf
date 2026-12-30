@@ -5,10 +5,10 @@ multichannel processors (P100, P200, P300), which share a protocol closely
 related to the MP series but with no discrete channel trim controls
 (no TRIMBASS/TRIMTREB/TRIMCENTER/TRIMHEIGHT/TRIMLFE/TRIMSURRS/BAL).
 
-Streaming is NOT uniform across this family. The manual implies none of
-them have it; a real P200 does, and answers both !STREAMTYPE and the
-StreamUnlimited HTTP API the MP models use (issue #60). P100 and P300
-are unmeasured and keep the manual's position - see P200_STREAM_TYPES.
+The whole family has the streaming module, although the manual's intro
+says otherwise. Measured on a P200, which answers both !STREAMTYPE and
+the StreamUnlimited HTTP API the MP models use (issue #60); inferred from
+the manual's input table for P100 and P300 - see P_STREAM_TYPES.
 
 Verification status: derived from the vendor External Control Manual,
 then measured against a real P200 (firmware p20.5.4.1) - see issue #57
@@ -18,13 +18,9 @@ One real divergence was found, in Zone B. P100 and P300 remain
 manual-derived and unmeasured; the P200's results are deliberately not
 extended to them.
 
-A handful of P200 queries remain unmodelled - !MVIEW*, !INTERFACE,
-!SWUPD, !MQASTATUS, !STANDBYLEVEL, !DTSDIALOGAVAILABLE, !ZVIDIN. Listed
-in docs/p-series.md, tracked in #60. Several are legal but SILENT on
-this hardware (!MVIEWACTIVE, !MVIEWSRC, !ZVIDIN, !MQASTATUS and
-!CDINPUT answered nothing at all), so anything polling them must
-tolerate never getting a reply - from outside, indistinguishable from
-an unknown verb.
+Some queries the P200 accepts are deliberately not mapped; docs/p-series.md
+gives the reason for each. Several are legal but SILENT on this hardware,
+so anything polling them must tolerate never getting a reply.
 
 :license: MIT, see LICENSE for more details.
 """
@@ -161,9 +157,8 @@ P200_REMOTE_KEYS = RemoteKeyTable(
     digit_format=P_REMOTE_KEYS.digit_format,
 )
 
-# P200 only. The P200 has the embedded StreamUnlimited streaming module
-# and the family docstring above is wrong about it - measured, with a
-# live Spotify Connect session (issue #60):
+# The P200 has the embedded StreamUnlimited streaming module - measured,
+# with a live Spotify Connect session (issue #60):
 #
 #   !SRC(4)"Spotify"  !STREAMTYPE? -> !STREAMTYPE(2)
 #
@@ -221,7 +216,7 @@ P_STREAM_TYPES = MP60_STREAM_TYPES
 P200_STREAM_TYPES = P_STREAM_TYPES
 
 # The streaming queries. Measured on a P200; extended to P100/P300 on
-# the manual's own evidence - see P_HAS_STREAMING below.
+# the manual's own evidence - see P_STREAM_TYPES above.
 P_STREAMING_MESSAGES: dict[Msg, str] = {
     **P_MESSAGES,
     Msg.STREAM_TYPE: "STREAMTYPE",
@@ -260,8 +255,8 @@ P_SETUP_MESSAGES: list[str] = [
     f"{P_MESSAGES[Msg.MAX_VOLUME]}?",
 ]
 
-# P200 only - P_SETUP_MESSAGES plus the two streaming queries. Both
-# answer on this model (issue #60).
+# P_SETUP_MESSAGES plus the two streaming queries. Both answer on a
+# P200 (issue #60).
 P_STREAMING_SETUP_MESSAGES: list[str] = [
     *P_SETUP_MESSAGES,
     f"{P_STREAMING_MESSAGES[Msg.STREAM_TYPE]}?",

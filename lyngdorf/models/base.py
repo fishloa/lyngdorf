@@ -130,10 +130,9 @@ class ModelConfig:
         has_streaming: Whether this model has the embedded streaming
             module's separate now-playing HTTP API (see
             lyngdorf/streaming.py, ``:8080``, unrelated to the ``:84`` RIO
-            protocol `messages` describes). True for MP-40/50/60 and
-            TDAI-1120/3400; False for TDAI-2170 (unconfirmed - only present
-            if an optional streaming board is fitted) and the P-series
-            (no streaming source at all).
+            protocol `messages` describes). True for MP-40/50/60, the
+            P-series and TDAI-1120/2210/3400; False for TDAI-2170 (unconfirmed -
+            only present if an optional streaming board is fitted).
         trim_bass_range, trim_treble_range: The device-documented dB range
             (and UI step granularity) for bass/treble trim, or None on a
             model with no bass/treble trim at all (TDAI-2170). Taken from
