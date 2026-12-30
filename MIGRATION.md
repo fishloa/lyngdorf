@@ -401,8 +401,9 @@ and voicing selectors.
 
 # Migration — lyngdorf 2.x → 3.0
 
-From 2.3's suffixed names: nothing breaks. Drop the `_selector` / `_reading`
-suffix before 3.1, which removes the aliases.
+From 2.3's suffixed names: nothing breaks on 3.0, where they are deprecated
+aliases. 3.1 removes them, so drop the `_selector` / `_reading` suffix first;
+the object returned is the same.
 
 From the flat 2.x names:
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.1.0
+
+**Breaking** for code still on the 2.3 suffixed names. Code already on the 3.0
+names needs no change. See [MIGRATION.md](MIGRATION.md).
+
+### Removed
+
+- Receiver `source_selector`, `sound_mode_selector`,
+  `room_perfect_position_selector`, `voicing_selector`,
+  `audio_information_reading`, `video_information_reading`,
+  `audio_input_reading`, `video_input_reading` and `streaming_source_reading`,
+  deprecated since 3.0. Drop the suffix.
+- ZoneB `source_selector`, `audio_input_reading` and
+  `streaming_source_reading`, likewise.
+
 ## 3.0.1
 
 ### Fixed

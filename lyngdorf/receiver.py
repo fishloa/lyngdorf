@@ -58,7 +58,6 @@ from .values import (
     Switch,
     build_reading,
     build_selector,
-    warn_deprecated,
 )
 
 _LOGGER = logging.getLogger(__package__)
@@ -341,62 +340,6 @@ class LyngdorfReceiver:
     def streaming_source(self) -> Reading | None:
         """Active streaming source type; None on a model without
         `Msg.STREAM_TYPE`."""
-        return self._streaming_source
-
-    # -- 2.3 names, removed in 3.1 -------------------------------------------
-
-    @property
-    def source_selector(self) -> Selector:
-        """DEPRECATED, removed in 3.1. Use `source`."""
-        warn_deprecated("source_selector", "source")
-        return self._source
-
-    @property
-    def sound_mode_selector(self) -> Selector | None:
-        """DEPRECATED, removed in 3.1. Use `sound_mode`."""
-        warn_deprecated("sound_mode_selector", "sound_mode")
-        return self._sound_mode
-
-    @property
-    def room_perfect_position_selector(self) -> Selector | None:
-        """DEPRECATED, removed in 3.1. Use `room_perfect_position`."""
-        warn_deprecated("room_perfect_position_selector", "room_perfect_position")
-        return self._room_perfect_position
-
-    @property
-    def voicing_selector(self) -> Selector | None:
-        """DEPRECATED, removed in 3.1. Use `voicing`."""
-        warn_deprecated("voicing_selector", "voicing")
-        return self._voicing
-
-    @property
-    def audio_information_reading(self) -> Reading | None:
-        """DEPRECATED, removed in 3.1. Use `audio_information`."""
-        warn_deprecated("audio_information_reading", "audio_information")
-        return self._audio_information
-
-    @property
-    def video_information_reading(self) -> Reading | None:
-        """DEPRECATED, removed in 3.1. Use `video_information`."""
-        warn_deprecated("video_information_reading", "video_information")
-        return self._video_information
-
-    @property
-    def audio_input_reading(self) -> Reading | None:
-        """DEPRECATED, removed in 3.1. Use `audio_input`."""
-        warn_deprecated("audio_input_reading", "audio_input")
-        return self._audio_input
-
-    @property
-    def video_input_reading(self) -> Reading | None:
-        """DEPRECATED, removed in 3.1. Use `video_input`."""
-        warn_deprecated("video_input_reading", "video_input")
-        return self._video_input
-
-    @property
-    def streaming_source_reading(self) -> Reading | None:
-        """DEPRECATED, removed in 3.1. Use `streaming_source`."""
-        warn_deprecated("streaming_source_reading", "streaming_source")
         return self._streaming_source
 
     # -- numeric controls ------------------------------------------------------

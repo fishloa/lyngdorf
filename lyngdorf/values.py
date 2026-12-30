@@ -9,21 +9,12 @@ senders, so nothing here knows protocol framing.
 
 from __future__ import annotations
 
-import warnings
 from collections.abc import Callable, Mapping, Sequence
 
 from .base import CountingNumberDict
 from .const import Msg
 from .exceptions import LyngdorfInvalidValueError
 from .rio import RioClient
-
-
-def warn_deprecated(old: str, replacement: str, *, stacklevel: int = 3) -> None:
-    warnings.warn(
-        f"{old} is deprecated and will be removed in lyngdorf 3.1; use {replacement}",
-        DeprecationWarning,
-        stacklevel=stacklevel,
-    )
 
 
 class Reading:

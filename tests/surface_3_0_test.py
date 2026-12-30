@@ -1,5 +1,5 @@
-"""The 3.0 receiver and ZoneB surface: objects at the natural names, the 2.3
-suffixed names as deprecated aliases, and the 2.x flat names gone."""
+"""The 3.x receiver and ZoneB surface: objects at the natural names, the 2.x
+flat names and the 2.3 suffixed names gone."""
 
 import json
 import pathlib
@@ -36,23 +36,6 @@ ZONE_B_API = {
     "streaming_source": (Reading, Msg.ZONE_B_STREAM_TYPE),
 }
 
-RECEIVER_ALIASES = {
-    "source_selector": "source",
-    "sound_mode_selector": "sound_mode",
-    "room_perfect_position_selector": "room_perfect_position",
-    "voicing_selector": "voicing",
-    "audio_information_reading": "audio_information",
-    "video_information_reading": "video_information",
-    "audio_input_reading": "audio_input",
-    "video_input_reading": "video_input",
-    "streaming_source_reading": "streaming_source",
-}
-ZONE_B_ALIASES = {
-    "source_selector": "source",
-    "audio_input_reading": "audio_input",
-    "streaming_source_reading": "streaming_source",
-}
-
 RECEIVER_REMOVED = [
     "power_on",
     "set_power",
@@ -70,6 +53,15 @@ RECEIVER_REMOVED = [
     "video_inputs",
     "stream_types",
     "max_volume",
+    "source_selector",
+    "sound_mode_selector",
+    "room_perfect_position_selector",
+    "voicing_selector",
+    "audio_information_reading",
+    "video_information_reading",
+    "audio_input_reading",
+    "video_input_reading",
+    "streaming_source_reading",
 ]
 ZONE_B_REMOVED = [
     "power_on",
@@ -78,6 +70,9 @@ ZONE_B_REMOVED = [
     "set_muted",
     "sources",
     "set_source",
+    "source_selector",
+    "audio_input_reading",
+    "streaming_source_reading",
 ]
 
 ZONE_B_MODELS = [m for m in LyngdorfModel if m.config.has_zone_b]
@@ -90,18 +85,6 @@ def _assert_api(owner, api, messages):
             assert type(obj) is kind, name
         else:
             assert obj is None, name
-
-
-def _assert_aliases(owner, aliases):
-    for old, new in aliases.items():
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            aliased = getattr(owner, old)
-        assert aliased is getattr(owner, new), old
-        assert [w.category for w in caught] == [DeprecationWarning], old
-        message = str(caught[0].message)
-        assert old in message and f"use {new}" in message and "3.1" in message, old
-        assert caught[0].filename == __file__, old
 
 
 class TestNaturalNames:
@@ -120,16 +103,6 @@ class TestNaturalNames:
             _assert_api(zone_b, ZONE_B_API, model.config.messages)
 
 
-class TestSuffixedAliases:
-    @pytest.mark.parametrize("model", list(LyngdorfModel))
-    def test_receiver(self, model):
-        _assert_aliases(LyngdorfReceiver(FAKE_IP, model), RECEIVER_ALIASES)
-
-    @pytest.mark.parametrize("model", ZONE_B_MODELS)
-    def test_zone_b(self, model):
-        _assert_aliases(LyngdorfReceiver(FAKE_IP, model).zone_b, ZONE_B_ALIASES)
-
-
 class TestRemovedNames:
     @pytest.mark.parametrize("name", RECEIVER_REMOVED)
     def test_receiver(self, name):
@@ -145,10 +118,9 @@ CONTRACT = json.loads(
 )
 
 
-@pytest.mark.filterwarnings("ignore::DeprecationWarning")
 class TestHomeAssistantContract:
     """Every expression Home Assistant's integration evaluates on the
-    receiver still resolves, so its bump to 3.0 needs no code change."""
+    receiver still resolves, so its bump needs no code change."""
 
     @pytest.mark.parametrize("path", CONTRACT["receiver_paths"])
     def test_path_resolves(self, path):
