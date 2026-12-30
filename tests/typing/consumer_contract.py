@@ -39,7 +39,6 @@ SOURCE = SelectDescription(key="source", selector_fn=lambda r: r.source)
 SELECTS = [
     SOURCE,
     SelectDescription(key="voicing", selector_fn=lambda r: r.voicing),
-    SelectDescription(key="voicing_2_3", selector_fn=lambda r: r.voicing_selector),
 ]
 
 

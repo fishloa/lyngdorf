@@ -27,7 +27,7 @@ from .remote import RemoteKey, resolve_remote_key
 from .rio import RioClient
 from .states import Control, PlayMode, Repeat
 from .streaming import NowPlaying
-from .values import Reading, Selector, Switch, build_reading, warn_deprecated
+from .values import Reading, Selector, Switch, build_reading
 
 
 class ZoneB:
@@ -37,8 +37,6 @@ class ZoneB:
     `streaming_source` are None where the model's protocol does not define
     them. Zone B has exactly what the hardware has: no
     sound_mode, no trims, so nothing here can raise "unsupported".
-
-    The suffixed 2.3 names are deprecated aliases, removed in 3.1.
     """
 
     def __init__(
@@ -90,24 +88,6 @@ class ZoneB:
         """Zone B volume - SteppableControl statically: every model with
         a Zone B steps ZVOL (design §2.3)."""
         return self._volume
-
-    @property
-    def source_selector(self) -> Selector:
-        """DEPRECATED, removed in 3.1. Use `source`."""
-        warn_deprecated("ZoneB.source_selector", "source")
-        return self._source
-
-    @property
-    def audio_input_reading(self) -> Reading | None:
-        """DEPRECATED, removed in 3.1. Use `audio_input`."""
-        warn_deprecated("ZoneB.audio_input_reading", "audio_input")
-        return self._audio_input
-
-    @property
-    def streaming_source_reading(self) -> Reading | None:
-        """DEPRECATED, removed in 3.1. Use `streaming_source`."""
-        warn_deprecated("ZoneB.streaming_source_reading", "streaming_source")
-        return self._streaming_source
 
 
 def build_zone_b(rio: RioClient) -> ZoneB | None:
