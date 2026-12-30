@@ -150,15 +150,24 @@ Answered normally: `!INTERFACE(IP)` · `!SWUPD(1)` · `!STANDBYLEVEL(1)` ·
 |---|---|
 | `!POWER(0..3)` combined main+Zone B | Main only, `!POWER(0\|1)`; Zone B is `!POWERZONE2` |
 | `!ZVOL` floor -999 | -990 |
-| "No streaming source" (intro) | **Wrong for the P200** — full streaming module, MP numbering |
-| P audio-input table (0..21) | P200 uses the MP-60 table (ARC is `24`, not `21`) |
+| "No streaming source" (intro) | **Wrong** — full streaming module, MP numbering (measured on the P200) |
+| P audio-input table (0..21) | Right up to 17; from 20 up the P200 uses the MP-60 numbering (ARC is `24`, not `21`) |
 
-### Commands present on the P200 but absent from `models/p_series.py`
+### Commands deliberately not in `models/p_series.py`
 
-`!ZVIDIN` `!MVIEW` `!MVIEWACTIVE` `!MVIEWSRC` `!INTERFACE` `!SWUPD`
-`!MQASTATUS` `!STANDBYLEVEL` `!DTSDIALOGAVAILABLE`
+The P200 accepts these. None is mapped, for these reasons
+([#60](https://github.com/fishloa/lyngdorf/issues/60)):
 
-(`!STREAMTYPE` and `!ZSTREAMTYPE` are now modelled — P200 only.)
+| Command | Why not |
+|---|---|
+| `!ZVIDIN` | Never answered, even with a Zone B source set |
+| `!MVIEW` | Answers, but nothing uses it; the remote's `MULTIVIEW` key already covers multiview |
+| `!MVIEWACTIVE` `!MVIEWSRC` | Not answered with multiview off |
+| `!INTERFACE` | Reports the connection type, which is always `IP` for this library |
+| `!SWUPD` | Answers `1`, but the manual does not document what that means |
+| `!MQASTATUS` | Not in the manual, and not answered when tested (no MQA content was playing) |
+| `!STANDBYLEVEL` | Read-only installer setting; declined for every model in [#48](https://github.com/fishloa/lyngdorf/issues/48) |
+| `!DTSDIALOGAVAILABLE` | The MP models map it, but nothing in the library reads it |
 
 ### Confirmed as documented
 
